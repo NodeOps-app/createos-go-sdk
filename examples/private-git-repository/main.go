@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"regexp"
 	"strings"
@@ -36,7 +37,6 @@ export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null LC_ALL=C
 mkdir -p "$(dirname "$2")"
 git -c credential.helper= -c http.followRedirects=false clone --depth=1 -- "$1" "$2"
 unset GIT_ACCESS_TOKEN
-git -C "$2" rev-parse HEAD
 `
 
 func main() {
@@ -61,6 +61,9 @@ func run() (result error) {
 	if err != nil {
 		return err
 	}
+	if err := requireHTTPS(client.BaseURL()); err != nil {
+		return err
+	}
 	instance, err := client.CreateSandbox(ctx, structs.CreateSandboxRequest{
 		Shape: "s-1vcpu-1gb", RootFS: "devbox:1", TimeoutMinutes: 10,
 		Labels: map[string]string{"example": "private-git-repository"},
@@ -77,13 +80,13 @@ func run() (result error) {
 	}()
 	options := structs.ExecOptions{RequestOptions: structs.RequestOptions{Timeout: 180 * time.Second, DisableRetry: true}}
 	setup, err := instance.RunCommand(ctx, structs.RunCommandRequest{Command: "sh", Arguments: []string{"-c", "command -v git >/dev/null || (apt-get update -qq && apt-get install -y --no-install-recommends git ca-certificates -qq)"}}, options)
-	if err != nil || setup.Result.ExitCode != 0 {
+	if err != nil || !commandSucceeded(setup.Result) {
 		return errors.New("git prerequisite setup failed")
 	}
 	cloned, err := instance.RunCommand(ctx, structs.RunCommandRequest{
 		Command: "sh", Arguments: []string{"-c", cloneScript, "private-git-clone", repo, "/workspace/repo"}, StandardInput: token + "\n",
 	}, options)
-	if err != nil || cloned.Result.ExitCode != 0 {
+	if err != nil || !commandSucceeded(cloned.Result) {
 		return errors.New("private clone failed")
 	}
 	fmt.Println("Private repository cloned into /workspace/repo")
@@ -92,11 +95,27 @@ func run() (result error) {
 }
 
 func repositoryURL(value string) (string, error) {
-	if !regexp.MustCompile(`^https://github[.]com/[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_-][A-Za-z0-9_.-]*$`).MatchString(value) || strings.ContainsAny(value, "\r\n") {
+	if !regexp.MustCompile(`^https://github[.]com/[A-Za-z0-9_-][A-Za-z0-9_.-]*/[A-Za-z0-9_.-]+$`).MatchString(value) || strings.ContainsAny(value, "\r\n") {
 		return "", errors.New("GIT_REPO_URL must be a credential-free GitHub HTTPS repository URL")
+	}
+	name := strings.TrimSuffix(value[strings.LastIndex(value, "/")+1:], ".git")
+	if name == "" || name == "." || name == ".." {
+		return "", errors.New("invalid repository name")
 	}
 	if !strings.HasSuffix(value, ".git") {
 		value += ".git"
 	}
 	return value, nil
+}
+
+func requireHTTPS(value string) error {
+	parsed, err := url.Parse(value)
+	if err != nil || parsed.Scheme != "https" {
+		return errors.New("this credentialed example requires an HTTPS CreateOS API URL")
+	}
+	return nil
+}
+
+func commandSucceeded(result structs.CommandResult) bool {
+	return result.ExitCode == 0 && result.ErrorMessage == ""
 }

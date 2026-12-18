@@ -34,3 +34,7 @@ those commands do not receive the token.
 A live run requires a private repository and GitHub access. Never commit tokens
 or put them in the repository URL. Offline checks do not prove live repository
 permissions or connectivity.
+
+The CreateOS API endpoint must use HTTPS; HTTP overrides are rejected before
+creating a sandbox or sending credentials. Empty repositories and dot-prefixed
+repository names such as `.github-private` are supported.
