@@ -523,6 +523,7 @@ if errors.Is(err, sandbox.ErrTimeout) {
 
 Runnable examples live under [`examples/`](examples/):
 
+- [Clone a private Git repository](examples/private-git-repository/README.md)
 - [Hello world](examples/hello-world/README.md)
 - [HTTP execution server](examples/execution-server/README.md)
 - [Command streaming](examples/command-streaming/README.md)
