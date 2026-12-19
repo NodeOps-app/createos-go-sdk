@@ -27,6 +27,9 @@ func (s *ProcessesService) path(processID, suffix string) string {
 
 // Create starts a managed process or PTY.
 func (s *ProcessesService) Create(ctx context.Context, request structs.ManagedProcessCreateRequest) (structs.ManagedProcess, error) {
+	if request.WorkingDirectory == "" {
+		request.WorkingDirectory = s.instance.workdir
+	}
 	var process structs.ManagedProcess
 	err := s.instance.transport.Do(ctx, http.MethodPost, s.path("", ""), transport.RequestOptions{Body: request}, &process)
 	if err != nil {

@@ -6,8 +6,28 @@ type NetworkEntry struct {
 	ID string `json:"id"`
 }
 
-// CreateSandboxRequest is the body used to create a sandbox.
+// GitSource requests SDK-side cloning into /workspace/repo after creation.
+// Git and CA certificates must already be installed in the root filesystem.
+type GitSource struct {
+	// Type is "git". The zero value also selects Git.
+	Type string `json:"type"`
+	// URL is an HTTPS clone URL without credentials, query, or fragment.
+	URL string `json:"url"`
+	// Username defaults to x-access-token when omitted.
+	Username string `json:"username,omitempty"`
+	// Password is a token or password passed only through command stdin.
+	Password string `json:"-"`
+	// Depth is a positive 32-bit shallow clone depth; zero defaults to 1.
+	Depth int `json:"depth,omitempty"`
+}
+
+// String avoids exposing source credentials in formatted logs.
+func (GitSource) String() string { return "GitSource{credentials:[REDACTED]}" }
+
+// CreateSandboxRequest contains sandbox settings and optional SDK-side source setup.
 type CreateSandboxRequest struct {
+	// Source is handled by the SDK and is never serialized in the create API body.
+	Source *GitSource `json:"-"`
 	// SnapshotID restores an owned ready reusable snapshot. It cannot be used
 	// with RootFS.
 	SnapshotID string `json:"snapshot_id,omitempty"`

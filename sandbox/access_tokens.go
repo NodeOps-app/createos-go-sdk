@@ -19,7 +19,7 @@ func (i *Instance) WithAccessToken(token string) (*Instance, error) {
 	if token == "" {
 		return nil, fmt.Errorf("sandbox access token must not be empty")
 	}
-	return newInstance(i.transport.WithAPIKey(token), i.snapshot()), nil
+	return newInstance(i.transport.WithAPIKey(token), i.snapshot(), i.workdir), nil
 }
 
 // CreateAccessToken creates a delegated token for this sandbox. The token is

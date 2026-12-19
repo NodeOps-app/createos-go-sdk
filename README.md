@@ -519,10 +519,36 @@ if errors.Is(err, sandbox.ErrTimeout) {
 }
 ```
 
+## Create from a Git repository
+
+Pass a Git source to the create request. The SDK clones into `/workspace/repo`
+before returning the handle, excludes source settings from the create API body,
+and attempts sandbox destruction if cloning fails. Both API and clone URLs must
+use HTTPS. The root filesystem must include Git and CA certificates (`devbox:1`
+does). Credentials are supplied only through clone-command stdin; raw clone
+errors are withheld.
+
+```go
+instance, err := client.CreateSandbox(ctx, structs.CreateSandboxRequest{
+    Shape: "s-1vcpu-1gb", RootFS: "devbox:1",
+    Source: &structs.GitSource{
+        Type: "git", URL: "https://github.com/your-org/private-repo.git",
+        Username: "x-access-token", Password: os.Getenv("GIT_ACCESS_TOKEN"), Depth: 1,
+    },
+})
+if err != nil { return err }
+defer instance.Destroy(context.Background())
+```
+
+Requires the upcoming `0.1.0` SDK release; until it is published, use the source
+checkout. See the [runnable example](examples/private-git-repository/README.md) for setup, credential handling, and
+cleanup. Omit credentials for public HTTPS repositories.
+
 ## Examples
 
 Runnable examples live under [`examples/`](examples/):
 
+- [Clone a private Git repository](examples/private-git-repository/README.md)
 - [Hello world](examples/hello-world/README.md)
 - [HTTP execution server](examples/execution-server/README.md)
 - [Command streaming](examples/command-streaming/README.md)
@@ -577,3 +603,9 @@ on the [CreateOS Sandbox product page](https://createos.sh/products/sandbox).
 ## License
 
 This SDK is available under the [MIT License](LICENSE).
+
+Sandboxes created from a Git source default commands, streams, and managed
+processes to `/workspace/repo`. A per-command absolute working directory
+overrides this default for that call. The default belongs to the SDK handle,
+is preserved by delegated handles and forks, and is not restored when connecting
+to an existing sandbox by ID. File-transfer paths keep their existing behavior.

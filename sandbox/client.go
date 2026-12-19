@@ -3,6 +3,7 @@ package sandbox
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -122,6 +123,14 @@ func (c *Client) WhoAmI(ctx context.Context) (*structs.WhoAmIView, error) {
 
 // CreateSandbox creates a running sandbox and returns its connected handle.
 func (c *Client) CreateSandbox(ctx context.Context, request structs.CreateSandboxRequest, options ...structs.CreateSandboxOptions) (*Instance, error) {
+	if request.Source != nil && request.SnapshotID != "" {
+		return nil, errors.New("git source cannot be combined with snapshot_id")
+	}
+	source, err := prepareGitSource(request.Source, c.baseURL)
+	if err != nil {
+		return nil, err
+	}
+
 	requestOptions := transport.RequestOptions{Body: request}
 	if len(options) > 0 {
 		requestOptions = transportOptions(options[0].RequestOptions)
@@ -151,7 +160,18 @@ func (c *Client) CreateSandbox(ctx context.Context, request structs.CreateSandbo
 		RootFS:              created.RootFS,
 		EgressRules:         created.EgressRules,
 	}
-	return newInstance(c.transport, *view), nil
+	instance := newInstance(c.transport, *view)
+	if source != nil {
+		cloneOptions := structs.RequestOptions{}
+		if len(options) > 0 {
+			cloneOptions = options[0].RequestOptions
+		}
+		if err := initializeGitSource(ctx, instance, source, cloneOptions); err != nil {
+			return nil, err
+		}
+		instance.workdir = "/workspace/repo"
+	}
+	return instance, nil
 }
 
 // GetSandbox returns a connected handle for a sandbox ID.
