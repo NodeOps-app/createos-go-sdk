@@ -1,40 +1,43 @@
-# Clone a private GitHub repository
+# Clone a private Git repository
 
-Create a sandbox, install Git if needed, and shallow-clone a private repository
-into `/workspace/repo`. Run from the repository root after installing the SDK's
-normal development prerequisites:
+Create a sandbox with a Git `source`. The SDK clones into `/workspace/repo`
+before returning the handle, so application code does not need a shell script
+or credential helper. Requires the SDK version containing create-time Git sources.
+
+From the repository root:
 
 ```sh
 export CREATEOS_API_KEY="your-createos-api-key"
 export GIT_REPO_URL="https://github.com/your-org/private-repo.git"
-# Load GIT_ACCESS_TOKEN from your secret manager or environment.
+# Load GIT_ACCESS_TOKEN from your environment or secret manager.
 go run ./examples/private-git-repository
 ```
 
-Use a fine-grained GitHub personal access token scoped to the repository with
-Contents: Read, or a GitHub App installation token with the same access. A classic
-PAT with `repo` access also works. Tokens must be supplied by the caller; this
-example does not mint installation tokens. Only credential-free GitHub HTTPS
-repository URLs are accepted. Submodules and Git LFS objects are not downloaded.
+The example uses `devbox:1`, which includes Git and CA certificates. Custom root
+filesystems must provide them. Use a fine-grained GitHub token with Contents: Read,
+or a current GitHub App installation token. The SDK also accepts public HTTPS
+repositories without credentials and other HTTPS Git hosts with suitable credentials.
 
-The token is sent in command stdin and exposed to Git through a temporary
-`GIT_ASKPASS` helper. It is absent from clone arguments, the helper's contents,
-sandbox creation settings, and the saved origin URL. Credential storage and
-HTTP redirects are disabled. Raw credentialed-command output is not logged.
-The token is available to Git and its children and to the service handling the
-command; use a trusted sandbox and avoid logging request bodies.
+The SDK validates the source before allocating a sandbox. It requires an HTTPS
+CreateOS API URL and a credential-free HTTPS Git URL; query strings and fragments
+are rejected. Source settings are SDK-only and excluded from the create API JSON.
+Credentials travel only in clone-command stdin, not arguments, repository URLs,
+creation settings, or saved Git configuration. Git redirects and credential
+storage are disabled. The temporary helper is deleted on command exit.
 
-The helper is removed when the clone command exits, including on failure.
-The sandbox is destroyed after the example, with a ten-minute requested lifetime
-as a fallback for an interrupted client. The clock starts at first running or
-assignment from the prewarmed pool; pause/resume does not extend it. Expiry
-cleanup is asynchronous. Add further commands at the marked point in the source;
-those commands do not receive the token.
+Initialization uses a shallow depth of one by default, supports empty repositories
+and dot-prefixed names, and does not initialize submodules or Git LFS. The checkout
+path is `/workspace/repo`; use explicit paths or a managed process's `cwd` for
+commands that work in the checkout.
 
-A live run requires a private repository and GitHub access. Never commit tokens
-or put them in the repository URL. Offline checks do not prove live repository
-permissions or connectivity.
+If initialization fails, the SDK attempts to destroy the newly created sandbox.
+Its error includes the sandbox ID and whether cleanup failed, without raw Git
+output or the credentialed request. Retry deletion manually if cleanup failed.
+On success, the caller owns the handle and must destroy it when finished.
+The example requests a ten-minute lifetime as a fallback for interrupted clients;
+pause/resume does not extend it, and expiry cleanup is asynchronous.
 
-The CreateOS API endpoint must use HTTPS; HTTP overrides are rejected before
-creating a sandbox or sending credentials. Empty repositories and dot-prefixed
-repository names such as `.github-private` are supported.
+The token remains accessible to the clone process and the service handling the
+command. Use trusted images and keep request-body logging disabled when sending
+secrets. The live example needs repository credentials and is excluded from
+TypeScript nightly example discovery.
