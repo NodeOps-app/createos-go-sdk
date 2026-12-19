@@ -82,8 +82,8 @@ trap 'exit 143' TERM
 cat > "$helper_dir/askpass" <<'ASKPASS'
 #!/bin/sh
 case "$1" in
-  *Username*) printf '%s\n' "$CREATEOS_GIT_USERNAME" ;;
-  *Password*) printf '%s\n' "$CREATEOS_GIT_PASSWORD" ;;
+  'Username for '*) printf '%s\n' "$CREATEOS_GIT_USERNAME" ;;
+  'Password for '*) printf '%s\n' "$CREATEOS_GIT_PASSWORD" ;;
   *) exit 1 ;;
 esac
 ASKPASS

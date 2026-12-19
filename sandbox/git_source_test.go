@@ -7,6 +7,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"os/exec"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -137,5 +140,25 @@ func TestGitSourceValidation(t *testing.T) {
 	}
 	if _, err := client.CreateSandbox(t.Context(), structs.CreateSandboxRequest{Source: &valid, SnapshotID: "snap-test"}); err == nil {
 		t.Fatal("snapshot/source accepted")
+	}
+}
+
+func TestAskpassPromptPrefixes(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("requires POSIX sh")
+	}
+	helper := strings.Split(strings.Split(gitSourceCloneScript, "<<'ASKPASS'\n")[1], "\nASKPASS")[0]
+	for _, item := range []struct{ prompt, answer string }{{"Username for 'https://Username.example.test':", "UsernameBot"}, {"Password for 'https://UsernameBot@Username.example.test':", "offline-value"}} {
+		command := exec.CommandContext(t.Context(), "sh", "-c", helper, "askpass-test", item.prompt)
+		command.Env = append(os.Environ(), "CREATEOS_GIT_USERNAME=UsernameBot", "CREATEOS_GIT_PASSWORD=offline-value")
+		output, err := command.Output()
+		if err != nil || strings.TrimSpace(string(output)) != item.answer {
+			t.Fatalf("incorrect prompt answer: %v", err)
+		}
+	}
+	command := exec.CommandContext(t.Context(), "sh", "-c", helper, "askpass-test", "Unexpected Username Password")
+	output, err := command.Output()
+	if err == nil || len(output) != 0 {
+		t.Fatal("unexpected prompt accepted")
 	}
 }

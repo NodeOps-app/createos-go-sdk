@@ -4,7 +4,12 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"reflect"
+	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/NodeOps-app/createos-go-sdk/structs"
@@ -80,5 +85,44 @@ func TestWorkingDirectoryCommandsAndProcesses(t *testing.T) {
 		if _, err := box.RunCommand(t.Context(), request, structs.ExecOptions{WorkingDirectory: cwd}); err == nil {
 			t.Fatal("invalid directory accepted")
 		}
+	}
+}
+
+func TestDirectoryUsesPhysicalSymlinkTraversal(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("requires POSIX symlinks")
+	}
+	root := t.TempDir()
+	physical := filepath.Join(root, "physical")
+	child := filepath.Join(physical, "child")
+	lexical := filepath.Join(root, "lexical")
+	if err := os.MkdirAll(child, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(lexical, 0700); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(lexical, "link")
+	if err := os.Symlink(child, link); err != nil {
+		t.Fatal(err)
+	}
+	box := &Instance{}
+	request, err := box.commandInDirectory(structs.RunCommandRequest{Command: "pwd", Arguments: []string{"-P"}}, link+"/..")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if request.Command != "sh" {
+		t.Fatal("expected SDK shell wrapper")
+	}
+	output, err := exec.CommandContext(t.Context(), "sh", request.Arguments...).Output() // #nosec G204 -- Runs the fixed SDK wrapper with a temporary test directory and literal pwd command.
+	if err != nil {
+		t.Fatal(err)
+	}
+	expected, err := filepath.EvalSymlinks(physical)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.TrimSpace(string(output)) != expected {
+		t.Fatal("logical directory traversal used")
 	}
 }

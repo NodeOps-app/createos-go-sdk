@@ -48,7 +48,7 @@ func (i *Instance) commandInDirectory(request structs.RunCommandRequest, cwd str
 	if request.Command == "" || strings.HasPrefix(request.Command, "-") {
 		return request, errors.New("invalid command executable")
 	}
-	args := []string{"-c", `cd -- "$1" && shift && exec "$@"`, "createos-cwd", cwd, request.Command}
+	args := []string{"-c", `cd -P -- "$1" && shift && exec "$@"`, "createos-cwd", cwd, request.Command}
 	request.Arguments = append(args, request.Arguments...)
 	request.Command = "sh"
 	return request, nil
