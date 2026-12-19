@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/NodeOps-app/createos-go-sdk/sandbox"
@@ -41,7 +42,11 @@ func run() (result error) {
 			result = errors.New("sandbox cleanup failed")
 		}
 	}()
-	inspected, err := instance.RunCommand(context.Background(), structs.RunCommandRequest{Command: "git", Arguments: []string{"-C", "/workspace/repo", "status", "--short"}}, structs.ExecOptions{})
+	location, err := instance.RunCommand(context.Background(), structs.RunCommandRequest{Command: "pwd"}, structs.ExecOptions{WorkingDirectory: "/tmp"})
+	if err != nil || location.Result.ExitCode != 0 || location.Result.ErrorMessage != "" || strings.TrimSpace(location.Result.StandardOutput) != "/tmp" {
+		return errors.New("working directory override failed")
+	}
+	inspected, err := instance.RunCommand(context.Background(), structs.RunCommandRequest{Command: "git", Arguments: []string{"status", "--short"}}, structs.ExecOptions{})
 	if err != nil || inspected.Result.ExitCode != 0 || inspected.Result.ErrorMessage != "" {
 		return errors.New("repository inspection failed")
 	}

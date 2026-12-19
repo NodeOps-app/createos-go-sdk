@@ -169,6 +169,7 @@ func (c *Client) CreateSandbox(ctx context.Context, request structs.CreateSandbo
 		if err := initializeGitSource(ctx, instance, source, cloneOptions); err != nil {
 			return nil, err
 		}
+		instance.workdir = "/workspace/repo"
 	}
 	return instance, nil
 }

@@ -20,6 +20,11 @@ func (i *Instance) RunCommand(ctx context.Context, request structs.RunCommandReq
 	if options.EnvironmentVariables != nil {
 		request.EnvironmentVariables = options.EnvironmentVariables
 	}
+	var err error
+	request, err = i.commandInDirectory(request, options.WorkingDirectory)
+	if err != nil {
+		return structs.RunCommandResponse{}, err
+	}
 	request.Stream = false
 	httpOptions := transportOptions(options.RequestOptions)
 	httpOptions.Body = request
@@ -28,6 +33,25 @@ func (i *Instance) RunCommand(ctx context.Context, request structs.RunCommandReq
 		return structs.RunCommandResponse{}, fmt.Errorf("run command in sandbox %q: %w", i.ID(), err)
 	}
 	return response, nil
+}
+
+func (i *Instance) commandInDirectory(request structs.RunCommandRequest, cwd string) (structs.RunCommandRequest, error) {
+	if cwd == "" {
+		cwd = i.workdir
+	}
+	if cwd == "" {
+		return request, nil
+	}
+	if !strings.HasPrefix(cwd, "/") || strings.ContainsRune(cwd, 0) {
+		return request, errors.New("working directory must be an absolute path without NUL characters")
+	}
+	if request.Command == "" || strings.HasPrefix(request.Command, "-") {
+		return request, errors.New("invalid command executable")
+	}
+	args := []string{"-c", `cd -- "$1" && shift && exec "$@"`, "createos-cwd", cwd, request.Command}
+	request.Arguments = append(args, request.Arguments...)
+	request.Command = "sh"
+	return request, nil
 }
 
 // Shell runs a script through bash -lc and treats a nonzero exit as an error.
@@ -60,6 +84,11 @@ type CommandStream struct {
 
 // StreamCommand starts a command and returns its output stream.
 func (i *Instance) StreamCommand(ctx context.Context, request structs.RunCommandRequest, options structs.ExecOptions) (*CommandStream, error) {
+	var directoryError error
+	request, directoryError = i.commandInDirectory(request, options.WorkingDirectory)
+	if directoryError != nil {
+		return nil, directoryError
+	}
 	request.Stream = true
 	if options.StandardInput != "" {
 		request.StandardInput = options.StandardInput

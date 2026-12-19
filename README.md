@@ -603,3 +603,9 @@ on the [CreateOS Sandbox product page](https://createos.sh/products/sandbox).
 ## License
 
 This SDK is available under the [MIT License](LICENSE).
+
+Sandboxes created from a Git source default commands, streams, and managed
+processes to `/workspace/repo`. A per-command absolute working directory
+overrides this default for that call. The default belongs to the SDK handle,
+is preserved by delegated handles and forks, and is not restored when connecting
+to an existing sandbox by ID. File-transfer paths keep their existing behavior.

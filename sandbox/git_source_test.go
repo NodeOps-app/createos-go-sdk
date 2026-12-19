@@ -47,6 +47,9 @@ func TestGitSourceCreateOmitsConfiguration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if box.WorkingDirectory() != "/workspace/repo" {
+		t.Fatal("source directory missing")
+	}
 	if box.ID() != "sb-source" || len(calls) != 2 {
 		t.Fatalf("unexpected result %v", calls)
 	}
