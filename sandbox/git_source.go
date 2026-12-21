@@ -17,6 +17,7 @@ import (
 type preparedGitSource struct {
 	url, username, password string
 	depth                   int
+	revision                string
 }
 
 func prepareGitSource(source *structs.GitSource, base string) (*preparedGitSource, error) {
@@ -60,7 +61,14 @@ func prepareGitSource(source *structs.GitSource, base string) (*preparedGitSourc
 	if depth < 1 || int64(depth) > 2147483647 {
 		return nil, errors.New("git depth must be a positive 32-bit integer")
 	}
-	return &preparedGitSource{parsed.String(), username, source.Password, depth}, nil
+	revision := ""
+	if source.Revision != nil {
+		revision = *source.Revision
+		if !validGitRevision(revision) {
+			return nil, errors.New("invalid Git revision")
+		}
+	}
+	return &preparedGitSource{parsed.String(), username, source.Password, depth, revision}, nil
 }
 
 var gitNamePattern = regexp.MustCompile(`^[A-Za-z0-9_.-]+$`)
@@ -93,7 +101,15 @@ unset GIT_TRACE GIT_TRACE_PACKET GIT_TRACE_CURL GIT_CURL_VERBOSE
 export GIT_ASKPASS="$helper_dir/askpass" GIT_TERMINAL_PROMPT=0 LC_ALL=C
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null
 mkdir -p /workspace
-git -c credential.helper= -c http.followRedirects=false clone --depth="$2" -- "$1" /workspace/repo
+if [ -z "${3-}" ]; then
+  git -c credential.helper= -c http.followRedirects=false clone --depth="$2" -- "$1" /workspace/repo
+else
+  mkdir /workspace/repo
+  git -C /workspace/repo init --quiet
+  git -C /workspace/repo remote add origin "$1"
+  git -C /workspace/repo -c credential.helper= -c http.followRedirects=false fetch --depth="$2" --no-tags origin "$3"
+  git -C /workspace/repo checkout --quiet --detach FETCH_HEAD
+fi
 unset CREATEOS_GIT_USERNAME CREATEOS_GIT_PASSWORD
 `
 
@@ -102,8 +118,12 @@ func initializeGitSource(ctx context.Context, instance *Instance, source *prepar
 	if options.Timeout <= 0 {
 		options.Timeout = 180 * time.Second
 	}
+	args := []string{"-c", gitSourceCloneScript, "createos-git-source", source.url, strconv.Itoa(source.depth)}
+	if source.revision != "" {
+		args = append(args, source.revision)
+	}
 	result, err := instance.RunCommand(ctx, structs.RunCommandRequest{
-		Command: "sh", Arguments: []string{"-c", gitSourceCloneScript, "createos-git-source", source.url, strconv.Itoa(source.depth)},
+		Command: "sh", Arguments: args,
 		StandardInput: source.username + "\n" + source.password + "\n",
 	}, structs.ExecOptions{RequestOptions: options})
 	if err == nil && result.Result.ExitCode == 0 && result.Result.ErrorMessage == "" {
@@ -117,4 +137,21 @@ func initializeGitSource(ctx context.Context, instance *Instance, source *prepar
 	}
 	// Never wrap errors that could contain a credentialed request or Git output.
 	return fmt.Errorf("git source initialization failed for sandbox %q; %s; check Git, CA certificates, and repository access", instance.ID(), status)
+}
+
+func validGitRevision(value string) bool {
+	if value == "" || value == "@" || strings.HasPrefix(value, "-") || strings.HasPrefix(value, "/") || strings.HasSuffix(value, "/") || strings.HasSuffix(value, ".") || strings.Contains(value, "..") || strings.Contains(value, "@{") {
+		return false
+	}
+	for _, r := range value {
+		if r <= 32 || r == 127 || strings.ContainsRune("~^:?*[\\", r) {
+			return false
+		}
+	}
+	for _, part := range strings.Split(value, "/") {
+		if part == "" || strings.HasPrefix(part, ".") || strings.HasSuffix(part, ".lock") {
+			return false
+		}
+	}
+	return true
 }

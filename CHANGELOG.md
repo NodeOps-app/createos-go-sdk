@@ -3,6 +3,12 @@
 Notable changes to the CreateOS Go SDK are recorded here. Versions follow the
 repository's Git tags.
 
+## 0.2.0 (unreleased)
+
+- Add HTTPS TAR/ZIP archive sources with stdin-only URLs, bounded extraction,
+  and initialization cleanup.
+- Add Git branch, tag, and full-commit revisions with detached checkouts.
+
 ## [Unreleased]
 
 ### Added

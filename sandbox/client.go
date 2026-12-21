@@ -126,7 +126,7 @@ func (c *Client) CreateSandbox(ctx context.Context, request structs.CreateSandbo
 	if request.Source != nil && request.SnapshotID != "" {
 		return nil, errors.New("git source cannot be combined with snapshot_id")
 	}
-	source, err := prepareGitSource(request.Source, c.baseURL)
+	source, err := prepareSource(request.Source, c.baseURL)
 	if err != nil {
 		return nil, err
 	}
@@ -166,7 +166,7 @@ func (c *Client) CreateSandbox(ctx context.Context, request structs.CreateSandbo
 		if len(options) > 0 {
 			cloneOptions = options[0].RequestOptions
 		}
-		if err := initializeGitSource(ctx, instance, source, cloneOptions); err != nil {
+		if err := initializeSource(ctx, instance, source, cloneOptions); err != nil {
 			return nil, err
 		}
 		instance.workdir = "/workspace/repo"

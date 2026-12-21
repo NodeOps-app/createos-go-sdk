@@ -21,6 +21,10 @@ func main() {
 }
 
 func run() (result error) {
+	var revision *string
+	if value, ok := os.LookupEnv("GIT_REVISION"); ok {
+		revision = &value
+	}
 	client, err := sandbox.NewClient()
 	if err != nil {
 		return err
@@ -28,7 +32,7 @@ func run() (result error) {
 	instance, err := client.CreateSandbox(context.Background(), structs.CreateSandboxRequest{
 		Shape: "s-1vcpu-1gb", RootFS: "devbox:1", TimeoutMinutes: 10,
 		Source: &structs.GitSource{
-			Type: "git", URL: os.Getenv("GIT_REPO_URL"), Username: "x-access-token", Password: os.Getenv("GIT_ACCESS_TOKEN"), Depth: 1,
+			Type: "git", URL: os.Getenv("GIT_REPO_URL"), Username: "x-access-token", Password: os.Getenv("GIT_ACCESS_TOKEN"), Depth: 1, Revision: revision,
 		},
 	})
 	if err != nil {

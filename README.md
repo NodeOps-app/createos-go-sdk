@@ -540,7 +540,7 @@ if err != nil { return err }
 defer instance.Destroy(context.Background())
 ```
 
-Requires the upcoming `0.1.0` SDK release; until it is published, use the source
+Requires the upcoming `0.2.0` SDK release; until it is published, use the source
 checkout. See the [runnable example](examples/private-git-repository/README.md) for setup, credential handling, and
 cleanup. Omit credentials for public HTTPS repositories.
 
@@ -609,3 +609,20 @@ processes to `/workspace/repo`. A per-command absolute working directory
 overrides this default for that call. The default belongs to the SDK handle,
 is preserved by delegated handles and forks, and is not restored when connecting
 to an existing sandbox by ID. File-transfer paths keep their existing behavior.
+
+
+## Archive sources and Git revisions (0.2.0)
+
+Create from an HTTPS TAR, tar.gz/tgz, or ZIP archive with `ArchiveSource`.
+Signed URL query parameters are supported; the URL travels only through command
+stdin. Archive images require Python 3 and CA certificates (`devbox:1` includes
+both). Extraction defaults to no component stripping; set `strip_components`
+(Python) or `StripComponents` (Go) from 0 to 32 explicitly. The SDK rejects
+archive traversal, absolute paths, links, and special files. Limits are 100 MiB
+downloaded, 512 MiB expanded, and 10,000 entries.
+
+Git sources accept an optional revision selecting a branch, tag, or full commit
+ID. Revision checkouts use detached HEAD and retain the requested shallow depth.
+Set `GIT_REVISION` in the private Git example. Successful archive and Git handles
+default commands to `/workspace/repo`; initialization failures trigger cleanup.
+Source settings stay SDK-only. These versions are prepared, not published.
