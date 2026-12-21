@@ -20,6 +20,7 @@ const defaultWaitTimeout = 2 * time.Minute
 // Instance is a stateful handle to one sandbox.
 type Instance struct {
 	transport *transport.Client
+	workdir   string
 
 	mu   sync.RWMutex
 	data structs.SandboxResponse
@@ -30,14 +31,20 @@ type Instance struct {
 	checkpoints *CheckpointsService
 }
 
-func newInstance(client *transport.Client, data structs.SandboxResponse) *Instance {
+func newInstance(client *transport.Client, data structs.SandboxResponse, workdir ...string) *Instance {
 	instance := &Instance{transport: client, data: data}
+	if len(workdir) > 0 {
+		instance.workdir = workdir[0]
+	}
 	instance.files = &FilesService{instance: instance}
 	instance.processes = &ProcessesService{instance: instance}
 	instance.computer = newComputerService(instance)
 	instance.checkpoints = &CheckpointsService{instance: instance}
 	return instance
 }
+
+// WorkingDirectory returns the SDK handle default, empty for server defaults.
+func (i *Instance) WorkingDirectory() string { return i.workdir }
 
 // ID returns the sandbox identifier.
 func (i *Instance) ID() string { return i.snapshot().ID }
@@ -135,7 +142,7 @@ func (i *Instance) Fork(ctx context.Context, request structs.ForkSandboxRequest)
 	if err != nil {
 		return nil, fmt.Errorf("fork sandbox %q: %w", i.ID(), err)
 	}
-	return newInstance(i.transport, response), nil
+	return newInstance(i.transport, response, i.workdir), nil
 }
 
 // Destroy starts destruction of the sandbox.

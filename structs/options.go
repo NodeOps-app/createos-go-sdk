@@ -41,6 +41,8 @@ type ListSandboxesOptions struct {
 
 // ExecOptions configures one buffered or streaming command.
 type ExecOptions struct {
+	// WorkingDirectory is an SDK-only absolute path overriding the handle default.
+	WorkingDirectory string `json:"-"`
 	RequestOptions
 	// StandardInput replaces RunCommandRequest.StandardInput when non-empty.
 	StandardInput string `json:"-"`

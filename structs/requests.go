@@ -6,8 +6,49 @@ type NetworkEntry struct {
 	ID string `json:"id"`
 }
 
-// CreateSandboxRequest is the body used to create a sandbox.
+// SandboxSource selects SDK-only Git cloning or archive extraction.
+type SandboxSource interface{ sandboxSource() }
+
+// sandboxSource seals source implementations while accepting values and pointers.
+func (GitSource) sandboxSource()     {}
+func (ArchiveSource) sandboxSource() {}
+
+// ArchiveSource requests SDK-side HTTPS TAR/ZIP extraction into /workspace/repo.
+type ArchiveSource struct {
+	// Type is archive; the zero value also selects archives.
+	Type string `json:"type"`
+	// URL is an HTTPS URL, including an optional signed query; kept out of logs.
+	URL string `json:"-"`
+	// StripComponents explicitly removes zero through 32 leading path components.
+	StripComponents int `json:"strip_components,omitempty"`
+}
+
+// String redacts signed archive URLs.
+func (ArchiveSource) String() string { return "ArchiveSource{url:[REDACTED]}" }
+
+// GitSource configures an HTTPS Git checkout.
+type GitSource struct {
+	// Type is "git". The zero value also selects Git.
+	Type string `json:"type"`
+	// URL is an HTTPS clone URL without credentials, query, or fragment.
+	URL string `json:"url"`
+	// Username defaults to x-access-token when omitted.
+	Username string `json:"username,omitempty"`
+	// Password is a token or password passed only through command stdin.
+	Password string `json:"-"`
+	// Depth is a positive 32-bit shallow clone depth; zero defaults to 1.
+	Depth int `json:"depth,omitempty"`
+	// Revision selects a branch, tag, or full commit, checked out detached.
+	Revision *string `json:"revision,omitempty"`
+}
+
+// String avoids exposing source credentials in formatted logs.
+func (GitSource) String() string { return "GitSource{credentials:[REDACTED]}" }
+
+// CreateSandboxRequest contains sandbox settings and optional SDK-side source setup.
 type CreateSandboxRequest struct {
+	// Source is handled by the SDK and is never serialized in the create API body.
+	Source SandboxSource `json:"-"`
 	// SnapshotID restores an owned ready reusable snapshot. It cannot be used
 	// with RootFS.
 	SnapshotID string `json:"snapshot_id,omitempty"`

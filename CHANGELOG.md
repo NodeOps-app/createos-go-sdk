@@ -7,6 +7,13 @@ repository's Git tags.
 
 ### Added
 
+- Add HTTPS TAR/ZIP archive sources with stdin-only URLs, bounded extraction,
+  and initialization cleanup.
+- Add Git branch, tag, and full-commit revisions with detached checkouts.
+- Default source-created handles to `/workspace/repo` for buffered commands,
+  streams, and managed processes; add SDK-side per-command directory overrides.
+- Add create-time Git sources with credential-safe cloning and cleanup on initialization
+  failure. Prepare the `0.1.0` minor release.
 - Optional sandbox expiry through `CreateSandboxRequest.TimeoutMinutes`, with
   `ExpiresAt` response fields and an optional final-minute SIGTERM warning.
 - Checkpoint create, list, restore, and delete operations scoped to
@@ -24,7 +31,7 @@ repository's Git tags.
 
 ### Changed
 
-- Set the next patch release User-Agent to `createos-go-sdk/0.0.10`.
+- Set the next minor release User-Agent to `createos-go-sdk/0.1.0`.
 
 ## [0.0.6] - 2026-09-19
 
