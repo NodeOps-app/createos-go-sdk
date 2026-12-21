@@ -88,9 +88,11 @@ func TestGitRevisionScriptChecksOutDetachedBranchTagAndCommit(t *testing.T) {
 	run("-C", remote, "add", "readme")
 	run("-C", remote, "-c", "user.name=Test", "-c", "user.email=test@example.test", "-c", "commit.gpgsign=false", "commit", "--quiet", "-m", "fixture")
 	run("-C", remote, "branch", "feature/nested")
+	run("-C", remote, "branch", "tag")
+	run("-C", remote, "branch", "+plus")
 	run("-C", remote, "tag", "v1")
 	sha := run("-C", remote, "rev-parse", "HEAD")
-	for _, revision := range []string{"feature/nested", "v1", sha} {
+	for _, revision := range []string{"feature/nested", "v1", sha, "tag", "+plus"} {
 		workspace := filepath.Join(t.TempDir(), "workspace")
 		script := strings.ReplaceAll(gitSourceCloneScript, "/workspace", workspace)
 		cmd := exec.CommandContext(context.Background(), "sh", "-c", script, "revision-test", "file://"+remote, "1", revision)

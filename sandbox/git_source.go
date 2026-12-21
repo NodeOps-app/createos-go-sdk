@@ -107,7 +107,24 @@ else
   mkdir /workspace/repo
   git -C /workspace/repo init --quiet
   git -C /workspace/repo remote add origin "$1"
-  git -C /workspace/repo -c credential.helper= -c http.followRedirects=false fetch --depth="$2" --no-tags origin "$3"
+  case "$3" in
+    HEAD|refs/*)
+      git -C /workspace/repo -c credential.helper= -c http.followRedirects=false fetch --depth="$2" --no-tags origin "$3"
+      ;;
+    *)
+      is_commit=0
+      case "$3" in
+        *[!0-9a-fA-F]*) ;;
+        *) case "${#3}" in 40|64) is_commit=1 ;; esac ;;
+      esac
+      if [ "$is_commit" = 1 ]; then
+        git -C /workspace/repo -c credential.helper= -c http.followRedirects=false fetch --depth="$2" --no-tags origin "$3"
+      else
+        git -C /workspace/repo -c credential.helper= -c http.followRedirects=false fetch --depth="$2" --no-tags origin "refs/heads/$3" ||
+          git -C /workspace/repo -c credential.helper= -c http.followRedirects=false fetch --depth="$2" --no-tags origin "refs/tags/$3"
+      fi
+      ;;
+  esac
   git -C /workspace/repo checkout --quiet --detach FETCH_HEAD
 fi
 unset CREATEOS_GIT_USERNAME CREATEOS_GIT_PASSWORD
